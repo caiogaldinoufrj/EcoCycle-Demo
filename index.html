@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoCycle — Live Prototype</title>
+<style>
+  :root{
+    --green:#1f7a4d; --green-dark:#145636; --green-light:#e6f4ec;
+    --teal:#0e8c7f; --amber:#e8a13c; --red:#d9534f;
+    --ink:#16241d; --muted:#5c6f65; --bg:#f2f6f3; --card:#ffffff;
+    --line:#dde7e0; --radius:14px;
+    font-size:15px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh;}
+
+  /* ===== Header ===== */
+  header{display:flex; align-items:center; gap:16px; padding:14px 28px; background:var(--green-dark); color:#fff;}
+  .logo{display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.25rem; letter-spacing:.3px;}
+  .logo .drop{width:30px; height:30px; border-radius:50% 50% 50% 4px; background:linear-gradient(135deg,#7fd6a4,#0e8c7f); transform:rotate(45deg); display:inline-block;}
+  .tagline{opacity:.75; font-size:.85rem;}
+  header .spacer{flex:1;}
+  button.btn{border:none; border-radius:24px; padding:10px 22px; font-size:.95rem; font-weight:600; cursor:pointer; transition:all .2s;}
+  .btn-play{background:#7fd6a4; color:var(--green-dark);}
+  .btn-play:hover{background:#9be4b8;}
+  .btn-play:disabled{opacity:.5; cursor:default;}
+  .btn-reset{background:transparent; color:#cfe8da; border:1px solid #4a7d63;}
+  .btn-reset:hover{background:#1c6a44;}
+
+  /* ===== Workflow stepper ===== */
+  .stepper{display:flex; gap:0; padding:16px 28px 6px; overflow-x:auto;}
+  .step{flex:1; min-width:130px; position:relative; text-align:center; padding:10px 8px 14px; cursor:pointer; opacity:.45; transition:opacity .3s;}
+  .step::before{content:""; position:absolute; top:24px; left:-50%; width:100%; height:3px; background:var(--line); z-index:0;}
+  .step:first-child::before{display:none;}
+  .step .dot{position:relative; z-index:1; width:30px; height:30px; margin:0 auto 8px; border-radius:50%; background:#fff; border:3px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:.8rem; font-weight:700; color:var(--muted); transition:all .3s;}
+  .step .lbl{font-size:.78rem; font-weight:600; color:var(--ink);}
+  .step .sub{font-size:.68rem; color:var(--muted);}
+  .step.done{opacity:1;}
+  .step.done .dot{background:var(--green); border-color:var(--green); color:#fff;}
+  .step.done::before{background:var(--green);}
+  .step.active{opacity:1;}
+  .step.active .dot{background:var(--amber); border-color:var(--amber); color:#fff; box-shadow:0 0 0 6px rgba(232,161,60,.25); animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 5px rgba(232,161,60,.25);} 50%{box-shadow:0 0 0 10px rgba(232,161,60,.1);}}
+
+  /* ===== Narration bar ===== */
+  .narration{margin:6px 28px 14px; padding:12px 18px; background:#fff8ec; border:1px solid #f0d9ae; border-radius:10px; font-size:.95rem; min-height:46px; display:flex; align-items:center; gap:10px;}
+  .narration .tag{background:var(--amber); color:#fff; border-radius:6px; padding:2px 10px; font-size:.75rem; font-weight:700; white-space:nowrap;}
+
+  /* ===== Stage ===== */
+  .stage{display:grid; grid-template-columns:300px 300px 1fr; gap:20px; padding:0 28px 28px; align-items:start;}
+  @media (max-width:1100px){ .stage{grid-template-columns:1fr 1fr;} .dashboard{grid-column:1/-1;} }
+
+  /* ===== Phone frames ===== */
+  .phone{background:#1b1f1d; border-radius:30px; padding:10px; box-shadow:0 10px 30px rgba(0,0,0,.18);}
+  .phone .screen{background:var(--bg); border-radius:22px; overflow:hidden; height:560px; display:flex; flex-direction:column; position:relative;}
+  .phone .notch{height:22px; background:#1b1f1d; border-radius:0 0 14px 14px; width:110px; margin:0 auto; position:absolute; top:0; left:50%; transform:translateX(-50%); z-index:5;}
+  .app-bar{padding:30px 16px 12px; color:#fff; font-weight:700; font-size:1rem; display:flex; align-items:center; gap:8px;}
+  .app-bar small{font-weight:400; opacity:.8; font-size:.7rem; display:block;}
+  .picker-app .app-bar{background:linear-gradient(135deg,var(--green),var(--teal));}
+  .estab-app .app-bar{background:linear-gradient(135deg,#b07a2a,var(--amber));}
+  .app-body{flex:1; overflow-y:auto; padding:12px;}
+  .role-chip{text-align:center; font-size:.72rem; font-weight:700; color:var(--muted); letter-spacing:1px; text-transform:uppercase; margin:10px 0 6px;}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; margin-bottom:10px;}
+  .card h4{font-size:.78rem; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:8px;}
+  .big-num{font-size:1.7rem; font-weight:800; color:var(--green-dark);}
+  .big-num small{font-size:.85rem; color:var(--muted); font-weight:500;}
+
+  /* fill gauge */
+  .gauge-wrap{display:flex; align-items:center; gap:14px;}
+  .gauge{width:64px; height:96px; border:3px solid var(--green-dark); border-radius:8px 8px 12px 12px; position:relative; overflow:hidden; background:#fff;}
+  .gauge .fill{position:absolute; bottom:0; left:0; right:0; background:linear-gradient(180deg,#f3c267,#c98a1e); transition:height 1s ease;}
+  .gauge .pct{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; z-index:2;}
+
+  .status-line{display:flex; gap:8px; align-items:flex-start; padding:7px 0; font-size:.83rem; border-bottom:1px dashed var(--line);}
+  .status-line:last-child{border-bottom:none;}
+  .status-line .ico{width:20px; text-align:center;}
+  .status-line.pending{color:#b9c5be;}
+  .status-line .time{margin-left:auto; font-size:.7rem; color:var(--muted); white-space:nowrap;}
+
+  .btn-app{width:100%; border:none; border-radius:10px; padding:12px; font-size:.95rem; font-weight:700; cursor:pointer; background:var(--green); color:#fff;}
+  .btn-app.amber{background:var(--amber);}
+  .btn-app:disabled{background:#c9d6cf; cursor:default;}
+
+  .route-stop{display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px dashed var(--line); font-size:.85rem;}
+  .route-stop:last-child{border-bottom:none;}
+  .route-stop .pin{width:26px; height:26px; border-radius:50%; background:var(--green-light); color:var(--green-dark); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.75rem; flex-shrink:0;}
+  .route-stop.next .pin{background:var(--amber); color:#fff;}
+  .route-stop.done .pin{background:var(--green); color:#fff;}
+  .route-stop.done{opacity:.55; text-decoration:line-through;}
+  .route-stop .liters{margin-left:auto; font-weight:700; color:var(--green-dark); font-size:.8rem; white-space:nowrap;}
+
+  /* scan overlay */
+  .scan-overlay{position:absolute; inset:0; background:rgba(10,20,15,.93); z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; color:#fff; border-radius:22px;}
+  .scan-overlay.show{display:flex;}
+  .qr-box{width:160px; height:160px; border:3px solid #7fd6a4; border-radius:14px; position:relative; background:repeating-linear-gradient(0deg,#0f1b14 0 8px,#16241d 8px 16px), repeating-linear-gradient(90deg,#0f1b14 0 8px,#16241d 8px 16px); background-blend-mode:overlay;}
+  .qr-box .laser{position:absolute; left:6px; right:6px; height:3px; background:#7fd6a4; box-shadow:0 0 12px #7fd6a4; animation:laser 1.4s ease-in-out infinite;}
+  @keyframes laser{0%,100%{top:8%;} 50%{top:88%;}}
+  .scan-result{background:#163a28; border:1px solid #2c7a52; border-radius:12px; padding:14px 20px; text-align:center; font-size:.9rem; display:none;}
+  .scan-result.show{display:block; animation:pop .35s ease;}
+  @keyframes pop{from{transform:scale(.8); opacity:0;} to{transform:scale(1); opacity:1;}}
+
+  /* toast / payment notif */
+  .toast{position:absolute; left:12px; right:12px; bottom:14px; z-index:11; background:var(--green-dark); color:#fff; border-radius:12px; padding:12px 14px; font-size:.85rem; display:none; box-shadow:0 8px 20px rgba(0,0,0,.3);}
+  .toast.show{display:block; animation:slideup .4s ease;}
+  @keyframes slideup{from{transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+  .toast b{color:#7fd6a4;}
+
+  /* ===== Dashboard ===== */
+  .dashboard{background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.07);}
+  .dash-bar{background:linear-gradient(135deg,var(--green-dark),var(--teal)); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:10px;}
+  .dash-bar h3{font-size:1rem;}
+  .dash-bar small{opacity:.75; font-size:.75rem;}
+  .live-dot{width:9px; height:9px; border-radius:50%; background:#7fd6a4; margin-left:auto; animation:pulse2 1.5s infinite;}
+  @keyframes pulse2{0%,100%{opacity:1;} 50%{opacity:.3;}}
+  .dash-body{padding:16px 20px; display:grid; grid-template-columns:repeat(4,1fr); gap:12px;}
+  .kpi{background:var(--green-light); border-radius:12px; padding:12px 14px;}
+  .kpi .v{font-size:1.45rem; font-weight:800; color:var(--green-dark); transition:color .3s;}
+  .kpi .v.bump{animation:bump .5s ease;}
+  @keyframes bump{30%{transform:scale(1.18); color:var(--amber);}}
+  .kpi .k{font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-top:2px;}
+  .dash-cols{display:grid; grid-template-columns:1.2fr 1fr; gap:16px; padding:0 20px 18px;}
+  @media (max-width:800px){ .dash-body{grid-template-columns:repeat(2,1fr);} .dash-cols{grid-template-columns:1fr;} }
+  .panel{border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+  .panel h4{background:#f7faf8; padding:9px 14px; font-size:.78rem; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); border-bottom:1px solid var(--line);}
+  .custody{max-height:230px; overflow-y:auto;}
+  .custody table{width:100%; border-collapse:collapse; font-size:.78rem;}
+  .custody td{padding:7px 12px; border-bottom:1px solid #eef3ef; vertical-align:top;}
+  .custody tr.new td{animation:rowin .6s ease; background:#fdf6e8;}
+  @keyframes rowin{from{background:#fae3b0;}}
+  .hash{font-family:monospace; font-size:.68rem; color:var(--teal);}
+  .badge{display:inline-block; border-radius:6px; padding:1px 8px; font-size:.68rem; font-weight:700;}
+  .badge.collected{background:#e6f4ec; color:var(--green-dark);}
+  .badge.hub{background:#e8f4f3; color:var(--teal);}
+  .badge.sold{background:#fff3e0; color:#b07a2a;}
+  .badge.paid{background:var(--green-dark); color:#fff;}
+
+  /* basin map */
+  .map-box{padding:10px 12px;}
+  .map-box svg{width:100%; height:auto; display:block;}
+  .flow-dot{fill:var(--amber); opacity:0;}
+  .flow-dot.go{animation:flow 2.2s ease forwards;}
+  @keyframes flow{0%{opacity:0;} 15%{opacity:1;} 100%{opacity:1;}}
+
+  /* impact strip */
+  .impact{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; padding:0 20px 20px;}
+  .impact .imp{border-radius:12px; padding:12px 14px; color:#fff; background:linear-gradient(135deg,var(--green),var(--teal));}
+  .impact .imp:nth-child(2){background:linear-gradient(135deg,#b07a2a,var(--amber));}
+  .impact .imp:nth-child(3){background:linear-gradient(135deg,#3a5a9b,#5b86c4);}
+  .impact .v{font-size:1.25rem; font-weight:800;}
+  .impact .k{font-size:.7rem; opacity:.85; text-transform:uppercase; letter-spacing:.5px;}
+
+  footer{text-align:center; padding:10px; font-size:.72rem; color:var(--muted);}
+
+  /* ===== Mobile (smartphone) layout ===== */
+  .tabs{display:none;}
+  @media (max-width:740px){
+    header{padding:10px 14px; gap:8px; flex-wrap:wrap;}
+    .logo{font-size:1.05rem;}
+    .tagline{display:none;}
+    button.btn{padding:8px 16px; font-size:.85rem;}
+    .stepper{padding:10px 10px 2px;}
+    .step{min-width:92px; padding:8px 4px 10px;}
+    .step .dot{width:26px; height:26px; font-size:.72rem; margin-bottom:6px;}
+    .step .lbl{font-size:.7rem;}
+    .step .sub{font-size:.62rem;}
+    .narration{margin:6px 12px 10px; padding:10px 12px; font-size:.85rem;}
+    .tabs{display:flex; gap:8px; padding:0 12px 10px; position:sticky; top:0; z-index:30; background:var(--bg);}
+    .tabs button{flex:1; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 4px; font-size:.8rem; font-weight:700; color:var(--muted); cursor:pointer; transition:all .2s;}
+    .tabs button.on{background:var(--green-dark); color:#fff; border-color:var(--green-dark);}
+    .stage{display:block; padding:0 12px 20px;}
+    .stage > div{display:none;}
+    .stage > div.mobile-on{display:block; animation:fadein .25s ease;}
+    .phone{max-width:380px; margin:0 auto;}
+    .phone .screen{height:540px;}
+    .dash-body{grid-template-columns:repeat(2,1fr); padding:12px;}
+    .dash-cols{grid-template-columns:1fr; padding:0 12px 14px;}
+    .impact{grid-template-columns:1fr; padding:0 12px 16px;}
+    .role-chip{margin-top:0;}
+  }
+  @keyframes fadein{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="drop"></span> EcoCycle <span class="tagline">— Used cooking oil · last-mile traceability · Pavuna-Meriti basin, Rio</span></div>
+  <div class="spacer"></div>
+  <button class="btn btn-play" id="playBtn" onclick="playDemo()">▶ Play demo</button>
+  <button class="btn btn-reset" onclick="resetDemo()">Reset</button>
+</header>
+
+<!-- Workflow stepper -->
+<div class="stepper" id="stepper">
+  <div class="step" data-step="1" onclick="jumpTo(1)"><div class="dot">1</div><div class="lbl">Pickup request</div><div class="sub">Establishment</div></div>
+  <div class="step" data-step="2" onclick="jumpTo(2)"><div class="dot">2</div><div class="lbl">Route assigned</div><div class="sub">AI dispatch</div></div>
+  <div class="step" data-step="3" onclick="jumpTo(3)"><div class="dot">3</div><div class="lbl">QR scan & collect</div><div class="sub">Waste picker</div></div>
+  <div class="step" data-step="4" onclick="jumpTo(4)"><div class="dot">4</div><div class="lbl">Hub consolidation</div><div class="sub">Cooperative</div></div>
+  <div class="step" data-step="5" onclick="jumpTo(5)"><div class="dot">5</div><div class="lbl">Sale to processor</div><div class="sub">Biodiesel</div></div>
+  <div class="step" data-step="6" onclick="jumpTo(6)"><div class="dot">6</div><div class="lbl">Payment & impact</div><div class="sub">Community</div></div>
+</div>
+
+<div class="narration" id="narration">
+  <span class="tag">DEMO</span>
+  <span id="narrText">Press <b>Play demo</b> to watch one liter of used cooking oil travel from a bar's fryer to a waste picker's wallet — fully traceable, end to end.</span>
+</div>
+
+<!-- Mobile tab bar -->
+<div class="tabs">
+  <button id="tabEstab" onclick="showView('Estab')">🍳 Bar do Zé</button>
+  <button id="tabPicker" onclick="showView('Picker')">♻️ Maria</button>
+  <button id="tabDash" onclick="showView('Dash')">🏭 Hub</button>
+</div>
+
+<div class="stage">
+
+  <!-- ===== ESTABLISHMENT PHONE ===== -->
+  <div id="viewEstab">
+    <div class="role-chip">① Establishment app — Bar do Zé</div>
+    <div class="phone">
+      <div class="screen estab-app">
+        <div class="notch"></div>
+        <div class="app-bar">🍳 EcoCycle Partner <small style="margin-left:auto">Bar do Zé · Pavuna</small></div>
+        <div class="app-body">
+          <div class="card">
+            <h4>Your container · QR #BZ-0417</h4>
+            <div class="gauge-wrap">
+              <div class="gauge"><div class="fill" id="gaugeFill" style="height:78%"></div><div class="pct" id="gaugePct">78%</div></div>
+              <div>
+                <div class="big-num" id="estabLiters">39<small> L</small></div>
+                <div style="font-size:.78rem; color:var(--muted);">of 50 L capacity<br>Last pickup: 12 days ago</div>
+              </div>
+            </div>
+          </div>
+          <button class="btn-app amber" id="requestBtn" onclick="jumpTo(1)">Request pickup</button>
+          <div class="card" style="margin-top:10px;">
+            <h4>Pickup status</h4>
+            <div class="status-line pending" id="st1"><span class="ico">📨</span> Request sent <span class="time" id="st1t"></span></div>
+            <div class="status-line pending" id="st2"><span class="ico">🛵</span> Picker assigned — Maria S. <span class="time" id="st2t"></span></div>
+            <div class="status-line pending" id="st3"><span class="ico">✅</span> Collected & verified <span class="time" id="st3t"></span></div>
+          </div>
+          <div class="card">
+            <h4>Why it matters</h4>
+            <div style="font-size:.8rem; color:var(--muted); line-height:1.5;">Proper disposal = legal compliance + no fines + your oil funds local school program <b style="color:var(--green-dark)">Faetequinho</b>.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PICKER PHONE ===== -->
+  <div id="viewPicker">
+    <div class="role-chip">② Waste picker app — Maria S.</div>
+    <div class="phone">
+      <div class="screen picker-app">
+        <div class="notch"></div>
+        <div class="app-bar">♻️ EcoCycle Coletor <small style="margin-left:auto">Coop ReciclaVida</small></div>
+        <div class="app-body">
+          <div class="card">
+            <h4>Today's earnings</h4>
+            <div class="big-num">R$ <span id="pickerEarn">86.50</span></div>
+            <div style="font-size:.75rem; color:var(--muted);">+ <span id="pickerLiters">61</span> L collected · 4 stops done</div>
+          </div>
+          <div class="card">
+            <h4>Route — Pavuna North <span id="routeTag" style="float:right; color:var(--amber); display:none;">● NEW STOP</span></h4>
+            <div class="route-stop done"><span class="pin">✓</span> Padaria Imperial <span class="liters">18 L</span></div>
+            <div class="route-stop done"><span class="pin">✓</span> Lanchonete da Rosa <span class="liters">9 L</span></div>
+            <div class="route-stop" id="newStop" style="display:none;"><span class="pin">5</span> <span>Bar do Zé · QR #BZ-0417</span> <span class="liters">~39 L</span></div>
+          </div>
+          <button class="btn-app" id="scanBtn" onclick="jumpTo(3)" disabled>Scan QR container</button>
+          <div class="card" style="margin-top:10px;">
+            <h4>This month</h4>
+            <div style="display:flex; gap:14px; font-size:.8rem;">
+              <div><b style="font-size:1.1rem; color:var(--green-dark);">R$ <span id="monthEarn">1,240</span></b><br><span style="color:var(--muted)">income</span></div>
+              <div><b style="font-size:1.1rem; color:var(--green-dark);">892 L</b><br><span style="color:var(--muted)">oil collected</span></div>
+              <div><b style="font-size:1.1rem; color:var(--green-dark);">3.1×</b><br><span style="color:var(--muted)">vs. cardboard</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- scan overlay -->
+        <div class="scan-overlay" id="scanOverlay">
+          <div style="font-weight:700;">Scanning container…</div>
+          <div class="qr-box"><div class="laser"></div></div>
+          <div class="scan-result" id="scanResult">
+            ✅ <b>QR #BZ-0417 verified</b><br>
+            Bar do Zé · 39 L registered<br>
+            <span class="hash">batch 0x8F3A·E12C · 14:32</span>
+          </div>
+        </div>
+
+        <!-- payment toast -->
+        <div class="toast" id="payToast">💸 <b>Payment received: R$ 27.30</b><br>Batch #0x8F3A sold to BioRio Energia. Paid in cash via coop — instant.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div class="dashboard" id="viewDash">
+    <div class="dash-bar">
+      <h3>🏭 Hub Dashboard — Coop ReciclaVida · Aggregation Hub #2</h3>
+      <small>Pavuna-Meriti basin</small>
+      <div class="live-dot"></div>
+    </div>
+
+    <div class="dash-body">
+      <div class="kpi"><div class="v" id="kLiters">1,847</div><div class="k">Liters this week</div></div>
+      <div class="kpi"><div class="v" id="kPickers">23</div><div class="k">Active pickers</div></div>
+      <div class="kpi"><div class="v" id="kBatches">4</div><div class="k">Open batches</div></div>
+      <div class="kpi"><div class="v">R$ <span id="kRevenue">5,910</span></div><div class="k">Revenue this week</div></div>
+    </div>
+
+    <div class="dash-cols">
+      <div class="panel">
+        <h4>Digital chain of custody — live</h4>
+        <div class="custody" id="custodyBody">
+          <table>
+            <tbody id="custodyRows">
+              <tr><td>13:58</td><td>Lanchonete da Rosa → Maria S.</td><td>9 L</td><td><span class="badge collected">collected</span></td></tr>
+              <tr><td>13:21</td><td>Padaria Imperial → Maria S.</td><td>18 L</td><td><span class="badge collected">collected</span></td></tr>
+              <tr><td>12:47</td><td>Batch 0x71BB → Hub #2</td><td>210 L</td><td><span class="badge hub">at hub</span></td></tr>
+              <tr><td>11:05</td><td>Batch 0x66A0 → BioRio Energia</td><td>480 L</td><td><span class="badge sold">sold</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4>Basin flow — Pavuna-Meriti</h4>
+        <div class="map-box">
+          <svg viewBox="0 0 300 190" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="300" height="190" rx="8" fill="#eef5f0"/>
+            <path d="M10 150 C 70 120, 110 160, 160 130 S 260 110, 295 80" stroke="#9fc6e8" stroke-width="10" fill="none" stroke-linecap="round"/>
+            <text x="14" y="174" font-size="9" fill="#7a93a8">Meriti river → Guanabara Bay</text>
+            <circle cx="60" cy="60" r="7" fill="#e8a13c"/><text x="72" y="64" font-size="9" fill="#5c6f65">Bar do Zé</text>
+            <circle cx="140" cy="85" r="10" fill="#1f7a4d"/><text x="153" y="89" font-size="9" fill="#5c6f65">Hub #2 (coop)</text>
+            <rect x="228" y="28" width="16" height="16" rx="3" fill="#3a5a9b"/><text x="206" y="22" font-size="9" fill="#5c6f65">BioRio (biodiesel)</text>
+            <circle class="flow-dot" id="fd1" cx="60" cy="60" r="5"/>
+            <line id="flowLine1" x1="60" y1="60" x2="140" y2="85" stroke="#e8a13c" stroke-width="2" stroke-dasharray="4 4" opacity="0"/>
+            <line id="flowLine2" x1="140" y1="85" x2="236" y2="36" stroke="#0e8c7f" stroke-width="2" stroke-dasharray="4 4" opacity="0"/>
+          </svg>
+          <div style="font-size:.72rem; color:var(--muted); padding:4px 2px;">Same river that floods the communities is where unrecovered oil ends up — every liter captured upstream protects homes downstream.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="impact">
+      <div class="imp"><div class="v" id="impWater">46.2M L</div><div class="k">Water protected from contamination</div></div>
+      <div class="imp"><div class="v">R$ <span id="impIncome">3,420</span></div><div class="k">Paid to waste pickers this week (100% revenue reinvested)</div></div>
+      <div class="imp"><div class="v" id="impKids">312</div><div class="k">Students funded via Faetequinho program</div></div>
+    </div>
+  </div>
+</div>
+
+<footer>EcoCycle prototype · 2026 Poverty Alleviation Challenge · Moderate scenario baseline: 25% capture → pilot revenue R$113k vs. cost R$105k (self-sustaining)</footer>
+
+<script>
+'use strict';
+let running = false;
+let timers = [];
+
+const narr = {
+  1: ["STEP 1", "Bar do Zé's container hits 78%. One tap — pickup requested. Hundreds of tiny generators, aggregated by software instead of phone calls."],
+  2: ["STEP 2", "AI dispatch adds the stop to Maria's route in Pavuna North — optimized for distance and container fill levels. No wasted trips."],
+  3: ["STEP 3", "Maria scans the QR container. 39 liters verified and registered. The scan creates a tamper-proof record: origin, volume, time. Invisible work becomes proof."],
+  4: ["STEP 4", "The oil is consolidated at the cooperative's aggregation hub. Batch 0x8F3A is now contract-grade: traceable, verified, sellable."],
+  5: ["STEP 5", "The hub sells the batch to BioRio Energia — one of several processors. Multiple buyers = no one can hold the network hostage."],
+  6: ["STEP 6", "Maria gets paid in cash, instantly. 100% of revenue returns to the community: picker income, household incentives, and the Faetequinho school program. Waste became treasure."]
+};
+
+function $(id){ return document.getElementById(id); }
+function now(){ const d=new Date(); return d.toTimeString().slice(0,5); }
+function setNarr(step){ const [t,m]=narr[step]; $('narration').querySelector('.tag').textContent=t; $('narrText').innerHTML=m; }
+function setStep(n){
+  document.querySelectorAll('.step').forEach(s=>{
+    const k=+s.dataset.step;
+    s.classList.toggle('done', k<n);
+    s.classList.toggle('active', k===n);
+  });
+  setNarr(n);
+}
+function bump(id){ const el=$(id); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function statusOn(id){ const el=$(id); el.classList.remove('pending'); $(id+'t').textContent=now(); }
+function addCustody(html){
+  const tr=document.createElement('tr'); tr.className='new';
+  tr.innerHTML=html.replace('%T%', now());
+  $('custodyRows').prepend(tr);
+}
+function wait(fn, ms){ timers.push(setTimeout(fn, ms)); }
+
+/* ---------- mobile view switching ---------- */
+const mq = window.matchMedia('(max-width:740px)');
+function showView(v){
+  ['Estab','Picker','Dash'].forEach(k=>{
+    const view=$('view'+k), tab=$('tab'+k);
+    if(view) view.classList.toggle('mobile-on', k===v);
+    if(tab) tab.classList.toggle('on', k===v);
+  });
+}
+const stepView={1:'Estab',2:'Picker',3:'Picker',4:'Dash',5:'Dash',6:'Picker'};
+function autoView(n){ if(mq.matches) showView(stepView[n]); }
+function initMobile(){ if(mq.matches && !document.querySelector('.stage > div.mobile-on')) showView('Estab'); }
+if(mq.addEventListener) mq.addEventListener('change', initMobile);
+
+/* ---------- step actions (driven by sequence) ---------- */
+function step1(){
+  setStep(1); autoView(1);
+  $('requestBtn').disabled=true; $('requestBtn').textContent='Pickup requested ✓';
+  statusOn('st1');
+}
+function step2(){
+  setStep(2); autoView(2);
+  statusOn('st2');
+  $('newStop').style.display='flex'; $('newStop').classList.add('next');
+  $('routeTag').style.display='inline';
+  $('scanBtn').disabled=false;
+}
+function step3(){
+  setStep(3); autoView(3);
+  $('scanBtn').disabled=true;
+  $('scanOverlay').classList.add('show');
+  wait(()=>{ $('scanResult').classList.add('show'); }, 1600);
+  wait(()=>{
+    $('scanOverlay').classList.remove('show');
+    $('scanResult').classList.remove('show');
+    // establishment side
+    statusOn('st3');
+    $('gaugeFill').style.height='4%'; $('gaugePct').textContent='4%'; $('estabLiters').innerHTML='2<small> L</small>';
+    // picker side
+    const ns=$('newStop'); ns.classList.remove('next'); ns.classList.add('done'); ns.querySelector('.pin').textContent='✓';
+    $('pickerLiters').textContent='100';
+    // dashboard
+    $('kLiters').textContent='1,886'; bump('kLiters');
+    addCustody('<td>%T%</td><td>Bar do Zé → Maria S.</td><td>39 L</td><td><span class="badge collected">collected</span></td>');
+    $('fd1').classList.add('go');
+    $('impWater').textContent='47.2M L'; bump('impWater');
+  }, 3400);
+}
+function step4(){
+  setStep(4); autoView(4);
+  $('flowLine1').style.opacity='1';
+  $('kBatches').textContent='5'; bump('kBatches');
+  addCustody('<td>%T%</td><td>Batch 0x8F3A → Hub #2</td><td>248 L</td><td><span class="badge hub">at hub</span></td>');
+}
+function step5(){
+  setStep(5); autoView(5);
+  $('flowLine2').style.opacity='1';
+  addCustody('<td>%T%</td><td>Batch 0x8F3A → BioRio Energia</td><td>248 L</td><td><span class="badge sold">sold</span></td>');
+  $('kRevenue').textContent='6,704'; bump('kRevenue');
+}
+function step6(){
+  setStep(6); autoView(6);
+  addCustody('<td>%T%</td><td>Payout → Maria S. (cash)</td><td>R$ 27.30</td><td><span class="badge paid">paid</span></td>');
+  $('pickerEarn').textContent='113.80';
+  $('monthEarn').textContent='1,267';
+  $('impIncome').textContent='3,447'; bump('impIncome');
+  $('payToast').classList.add('show');
+  wait(()=>{ $('payToast').classList.remove('show'); }, 5200);
+  wait(()=>{
+    document.querySelectorAll('.step').forEach(s=>{ s.classList.add('done'); s.classList.remove('active'); });
+    $('narration').querySelector('.tag').textContent='DONE';
+    $('narrText').innerHTML='<b>Full cycle in one demo:</b> request → route → scan → hub → sale → cash in Maria\'s pocket. Traceable at every link. That is how a flooding hazard becomes an engine of social mobility.';
+    if(mq.matches) showView('Dash');
+    running=false; $('playBtn').disabled=false;
+  }, 5600);
+}
+
+const stepFns=[null, step1, step2, step3, step4, step5, step6];
+
+function playDemo(){
+  if(running) return;
+  resetDemo();
+  running=true; $('playBtn').disabled=true;
+  const delays=[0, 400, 2600, 5200, 10400, 12800, 15200];
+  for(let i=1;i<=6;i++){ wait(stepFns[i], delays[i]); }
+}
+
+function jumpTo(n){
+  if(running) return;
+  resetDemo();
+  running=true; $('playBtn').disabled=true;
+  let acc=0;
+  for(let i=1;i<=n;i++){
+    wait(stepFns[i], acc);
+    acc += (i===3)? 3600 : 600;
+  }
+  wait(()=>{ running=false; $('playBtn').disabled=false; }, acc+400);
+}
+
+function resetDemo(){
+  timers.forEach(clearTimeout); timers=[];
+  running=false; $('playBtn').disabled=false;
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('done','active'));
+  $('narration').querySelector('.tag').textContent='DEMO';
+  $('narrText').innerHTML='Press <b>Play demo</b> to watch one liter of used cooking oil travel from a bar\'s fryer to a waste picker\'s wallet — fully traceable, end to end.';
+  // establishment
+  $('requestBtn').disabled=false; $('requestBtn').textContent='Request pickup';
+  $('gaugeFill').style.height='78%'; $('gaugePct').textContent='78%'; $('estabLiters').innerHTML='39<small> L</small>';
+  ['st1','st2','st3'].forEach(id=>{ $(id).classList.add('pending'); $(id+'t').textContent=''; });
+  // picker
+  $('pickerEarn').textContent='86.50'; $('pickerLiters').textContent='61'; $('monthEarn').textContent='1,240';
+  const ns=$('newStop'); ns.style.display='none'; ns.classList.remove('next','done'); ns.querySelector('.pin').textContent='5';
+  $('routeTag').style.display='none';
+  $('scanBtn').disabled=true;
+  $('scanOverlay').classList.remove('show'); $('scanResult').classList.remove('show'); $('payToast').classList.remove('show');
+  // dashboard
+  $('kLiters').textContent='1,847'; $('kBatches').textContent='4'; $('kRevenue').textContent='5,910';
+  $('impWater').textContent='46.2M L'; $('impIncome').textContent='3,420';
+  $('fd1').classList.remove('go'); $('flowLine1').style.opacity='0'; $('flowLine2').style.opacity='0';
+  $('custodyRows').innerHTML =
+    '<tr><td>13:58</td><td>Lanchonete da Rosa → Maria S.</td><td>9 L</td><td><span class="badge collected">collected</span></td></tr>'+
+    '<tr><td>13:21</td><td>Padaria Imperial → Maria S.</td><td>18 L</td><td><span class="badge collected">collected</span></td></tr>'+
+    '<tr><td>12:47</td><td>Batch 0x71BB → Hub #2</td><td>210 L</td><td><span class="badge hub">at hub</span></td></tr>'+
+    '<tr><td>11:05</td><td>Batch 0x66A0 → BioRio Energia</td><td>480 L</td><td><span class="badge sold">sold</span></td></tr>';
+  if(mq.matches) showView('Estab');
+}
+
+initMobile();
+</script>
+</body>
+</html>
